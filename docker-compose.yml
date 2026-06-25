@@ -1,0 +1,36 @@
+services:
+  postgres:
+    image: postgres:16
+    container_name: ppl-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ppl_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+    ports:
+      - "5432:5432"
+    volumes:
+      - ppl_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d ppl_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  backend:
+    build: .
+    container_name: ppl-backend
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql://postgres:password@postgres:5432/ppl_db
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: sh -c "npx prisma db push && node dist/index.js"
+    ports:
+      - "3001:3001"
+
+volumes:
+  ppl_postgres_data:
